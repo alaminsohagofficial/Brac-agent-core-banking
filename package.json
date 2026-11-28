@@ -1,7 +1,7 @@
 {
   "name": "brac-agent-core-banking",
-  "version": "1.2.0",
-  "description": "Local simulation portal for BRAC Agent Banking with Pay flow and Socket.IO live updates",
+  "version": "1.3.0",
+  "description": "Local simulation portal for BRAC Agent Banking with Pay flow, Socket.IO live updates, and SMS simulation",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

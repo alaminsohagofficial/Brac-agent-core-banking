@@ -18,17 +18,80 @@ app.use(express.json());
 app.use(cors());
 app.use(express.static('public'));
 
+const memoryRecords = [];
+const smsLogs = [];
+
 const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/brac_agent_core_db';
+let dbConnected = false;
+
 mongoose.connect(mongoUri)
-    .then(() => console.log('BRAC MongoDB connected successfully'))
-    .catch(err => console.error('Database connection error:', err.message));
+    .then(() => {
+        dbConnected = true;
+        console.log('BRAC MongoDB connected successfully');
+    })
+    .catch(err => {
+        dbConnected = false;
+        console.error('Database connection error (running with in-memory fallback):', err.message);
+    });
+
+mongoose.connection.on('connected', () => {
+    dbConnected = true;
+});
+
+mongoose.connection.on('disconnected', () => {
+    dbConnected = false;
+});
 
 io.on('connection', (socket) => {
     console.log('Client connected via Socket.IO:', socket.id);
+    socket.emit('brac-sms-history', smsLogs.slice(0, 20));
     socket.on('disconnect', () => {
         console.log('Client disconnected:', socket.id);
     });
 });
+
+function formatSmsMessage(record, phoneNumber = process.env.DEMO_SMS_PHONE || '01719732134') {
+    const targetPhone = String(phoneNumber || process.env.DEMO_SMS_PHONE || '01719732134').trim();
+    return `BRAC Agent Sim: TX ${record.txId} recorded for A/C ${record.accountNumber}, Amount BDT ${record.amount} (${record.txType}). Ref Phone: ${targetPhone}`;
+}
+
+async function dispatchSmsNotification(record, phoneNumber) {
+    const targetPhone = String(phoneNumber || process.env.DEMO_SMS_PHONE || '01719732134').trim();
+    const smsText = formatSmsMessage(record, targetPhone);
+    const smsEnabled = String(process.env.SMS_ENABLED || 'false').toLowerCase() === 'true';
+
+    let result;
+    if (!smsEnabled) {
+        console.log('[LOCAL SMS LOG - NO REAL SMS SENT]:', smsText);
+        result = {
+            sent: false,
+            mode: 'LOCAL_LOG_ONLY',
+            phoneNumber: targetPhone,
+            preview: smsText,
+            timestamp: new Date().toISOString()
+        };
+    } else {
+        console.log('[SMS DISPATCH SIMULATED - NO EXTERNAL CARRIER CALL]:', smsText);
+        result = {
+            sent: true,
+            mode: 'SIMULATED_GATEWAY',
+            phoneNumber: targetPhone,
+            preview: smsText,
+            timestamp: new Date().toISOString()
+        };
+    }
+
+    smsLogs.unshift({
+        txId: record.txId,
+        accountNumber: record.accountNumber,
+        amount: record.amount,
+        ...result
+    });
+    if (smsLogs.length > 50) smsLogs.length = 50;
+
+    io.emit('brac-sms-dispatched', smsLogs[0]);
+    return result;
+}
 
 async function parseAgentPromptWithGemini(userPrompt) {
     const geminiApiKey = process.env.GEMINI_API_KEY;
@@ -37,6 +100,7 @@ async function parseAgentPromptWithGemini(userPrompt) {
         accountNumber: '2071024810001',
         txType: 'Pay Simulation',
         amount: '190,226.18',
+        phoneNumber: process.env.DEMO_SMS_PHONE || '01719732134',
         note: 'Sample local test entry'
     };
 
@@ -50,7 +114,7 @@ async function parseAgentPromptWithGemini(userPrompt) {
         const response = await axios.post(endpoint, {
             contents: [{
                 parts: [{
-                    text: `Extract JSON with keys (accountNumber, txType, amount, note) from this text. Keep accountNumber as exact string and preserve decimals like 190,226.18. Return ONLY valid JSON: "${userPrompt}"`
+                    text: `Extract JSON with keys (accountNumber, txType, amount, phoneNumber, note) from this text. Keep accountNumber and phoneNumber as exact strings and preserve decimals like 190,226.18. Return ONLY valid JSON: "${userPrompt}"`
                 }]
             }]
         });
@@ -71,24 +135,54 @@ async function handleCreateTx(req, res) {
             userPrompt || 'Entry for account 2071024810001 with balance 190,226.18'
         );
 
+        const phoneNumber = String(
+            txInfo?.phoneNumber || aiParsed.phoneNumber || process.env.DEMO_SMS_PHONE || '01719732134'
+        ).trim();
+
         const payload = {
             accountNumber: String(txInfo?.accountNumber || aiParsed.accountNumber || '2071024810001'),
             txType: txInfo?.txType || aiParsed.txType || 'Pay Simulation',
             amount: String(txInfo?.amount || aiParsed.amount || '190,226.18'),
+            phoneNumber,
             referenceNote: txInfo?.referenceNote || aiParsed.note || 'Local Simulation Entry'
         };
 
         const txId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
+        const smsPreview = formatSmsMessage({ ...payload, txId }, phoneNumber);
 
-        const record = new AgentTx({
-            txId,
-            accountNumber: payload.accountNumber,
-            txType: payload.txType,
-            amount: payload.amount,
-            referenceNote: payload.referenceNote
-        });
+        let record;
+        if (dbConnected) {
+            const doc = new AgentTx({
+                txId,
+                accountNumber: payload.accountNumber,
+                txType: payload.txType,
+                amount: payload.amount,
+                phoneNumber: payload.phoneNumber,
+                referenceNote: payload.referenceNote,
+                smsPreview,
+                smsStatus: 'LOCAL_LOG_ONLY'
+            });
+            await doc.save();
+            record = doc.toObject();
+        } else {
+            record = {
+                txId,
+                accountNumber: payload.accountNumber,
+                txType: payload.txType,
+                amount: payload.amount,
+                phoneNumber: payload.phoneNumber,
+                channel: 'BRAC Agent Banking',
+                referenceNote: payload.referenceNote,
+                status: 'Recorded (Memory)',
+                smsPreview,
+                smsStatus: 'LOCAL_LOG_ONLY',
+                createdAt: new Date().toISOString()
+            };
+            memoryRecords.unshift(record);
+        }
 
-        await record.save();
+        const smsResult = await dispatchSmsNotification(record, phoneNumber);
+        record.smsStatus = smsResult.mode;
 
         io.emit('brac-tx-created', record);
 
@@ -97,6 +191,7 @@ async function handleCreateTx(req, res) {
             mode: 'LOCAL_SIMULATION',
             timestamp: new Date().toISOString(),
             geminiAnalysis: aiParsed,
+            sms: smsResult,
             record
         });
     } catch (err) {
@@ -106,11 +201,18 @@ async function handleCreateTx(req, res) {
 
 async function handleGetList(req, res) {
     try {
-        const list = await AgentTx.find().sort({ createdAt: -1 });
-        res.json({ success: true, data: list });
+        if (dbConnected) {
+            const list = await AgentTx.find().sort({ createdAt: -1 });
+            return res.json({ success: true, data: list });
+        }
+        res.json({ success: true, data: memoryRecords });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
+}
+
+function handleGetSmsLogs(req, res) {
+    res.json({ success: true, data: smsLogs });
 }
 
 app.post('/api/brac-tx', handleCreateTx);
@@ -118,6 +220,7 @@ app.post('/api/brac-demo-tx', handleCreateTx);
 
 app.get('/api/brac-list', handleGetList);
 app.get('/api/brac-demo-list', handleGetList);
+app.get('/api/brac-sms-logs', handleGetSmsLogs);
 
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {

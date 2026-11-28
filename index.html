@@ -53,6 +53,9 @@
                         <a href="#" class="nav-link" onclick="showSection('entry', this)">💳 Pay / এন্ট্রি</a>
                     </li>
                     <li class="nav-item">
+                        <a href="#" class="nav-link" onclick="showSection('sms-hub', this)">📩 SMS লগ</a>
+                    </li>
+                    <li class="nav-item">
                         <a href="#" class="nav-link" onclick="showSection('ai-hub', this)">🤖 Gemini AI পার্সার</a>
                     </li>
                     <li class="nav-item">
@@ -61,7 +64,7 @@
                 </ul>
             </div>
             <div class="text-center pb-3">
-                <small class="text-light opacity-50">Local Simulation v1.2</small>
+                <small class="text-light opacity-50">Local Simulation v1.3</small>
             </div>
         </div>
 
@@ -70,7 +73,7 @@
             <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded-3 shadow-sm">
                 <div>
                     <h5 class="fw-bold mb-0 text-primary">ব্র্যাক ব্যাংক এজেন্ট ব্যাংকিং</h5>
-                    <small class="text-muted">স্যাম্পল অ্যাকাউন্ট: 2071024810001 | Socket.IO Live Sync</small>
+                    <small class="text-muted">স্যাম্পল অ্যাকাউন্ট: 2071024810001 | রেফারেন্স নম্বর: 01719732134</small>
                 </div>
                 <div class="d-flex align-items-center gap-2">
                     <span id="liveBadge" class="badge bg-secondary p-2">Socket: Connecting...</span>
@@ -97,10 +100,17 @@
                     </div>
                     <div class="col-md-4">
                         <div class="card card-custom bg-white p-4 border-start border-warning border-4">
-                            <h6 class="text-muted mb-2">কুইক Pay</h6>
+                            <h6 class="text-muted mb-2">কুইক Pay + SMS লগ</h6>
                             <button class="btn btn-sm btn-primary mt-1 fw-bold" onclick="quickPay()">⚡ 190,226.18 Pay</button>
-                            <div class="small text-muted mt-1">Live table sync enabled</div>
+                            <div class="small text-muted mt-1">Live table & SMS log sync</div>
                         </div>
+                    </div>
+                </div>
+
+                <div class="card card-custom mt-4 p-4 bg-white">
+                    <h5 class="fw-bold mb-3">সর্বশেষ লোকাল SMS প্রিভিউ</h5>
+                    <div id="latestSmsBox" class="alert alert-info mb-0 small">
+                        এখনও কোনো নতুন SMS লগ তৈরি হয়নি। (ডিফল্ট টেস্ট নম্বর: 01719732134)
                     </div>
                 </div>
 
@@ -134,7 +144,7 @@
             <!-- Entry Form -->
             <div id="sec-entry" class="app-sec" style="display: none;">
                 <div class="card card-custom p-4 bg-white">
-                    <h4 class="fw-bold mb-3 text-primary">Pay / ট্রানজেকশন এন্ট্রি</h4>
+                    <h4 class="fw-bold mb-3 text-primary">Pay / ট্রানজেকশন এন্ট্রি ও SMS লগ</h4>
                     <form onsubmit="submitEntry(event)">
                         <div class="row">
                             <div class="col-md-6 mb-3">
@@ -147,17 +157,32 @@
                             </div>
                         </div>
                         <div class="row">
-                            <div class="col-md-6 mb-3">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">রেফারেন্স / SMS নম্বর</label>
+                                <input type="text" class="form-control" id="txPhone" value="01719732134">
+                            </div>
+                            <div class="col-md-4 mb-3">
                                 <label class="form-label">এন্ট্রির ধরন</label>
                                 <input type="text" class="form-control" id="txType" value="Pay Simulation">
                             </div>
-                            <div class="col-md-6 mb-3">
+                            <div class="col-md-4 mb-3">
                                 <label class="form-label">রেফারেন্স নোট</label>
                                 <input type="text" class="form-control" id="txNote" value="Local payment simulation">
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">Pay রেকর্ড সেভ করুন</button>
+                        <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">Pay রেকর্ড ও SMS লগ সেভ করুন</button>
                     </form>
+                </div>
+            </div>
+
+            <!-- SMS Hub -->
+            <div id="sec-sms-hub" class="app-sec" style="display: none;">
+                <div class="card card-custom p-4 bg-white">
+                    <h4 class="fw-bold mb-2 text-primary">📩 লোকাল SMS সিমুলেশন লগ</h4>
+                    <p class="text-muted small">এটি কোনো আসল SMS পাঠায় না; ট্রানজেকশন রেকর্ড হলে লোকাল প্রিভিউ লগ দেখায়।</p>
+                    <ul class="list-group" id="smsLogList">
+                        <li class="list-group-item text-muted small">কোনো SMS লগ নেই।</li>
+                    </ul>
                 </div>
             </div>
 
@@ -165,7 +190,7 @@
             <div id="sec-ai-hub" class="app-sec" style="display: none;">
                 <div class="card card-custom p-4 bg-white">
                     <h4 class="fw-bold mb-3 text-primary">🤖 Gemini AI পার্সার</h4>
-                    <textarea class="form-control mb-3" id="aiPrompt" rows="3" placeholder="যেমন: অ্যাকাউন্ট 2071024810001 এর Pay 190,226.18 BDT প্রসেস করো।"></textarea>
+                    <textarea class="form-control mb-3" id="aiPrompt" rows="3" placeholder="যেমন: অ্যাকাউন্ট 2071024810001 এর Pay 190,226.18 BDT প্রসেস করো, নম্বর 01719732134।"></textarea>
                     <button class="btn btn-primary px-4 py-2 fw-bold mb-3" onclick="runAiTx()">AI দিয়ে প্রসেস ও সেভ করুন</button>
                     <div class="card bg-light p-3 border-0">
                         <pre id="aiLog" class="mb-0 text-dark small">অপেক্ষা করা হচ্ছে...</pre>
@@ -225,6 +250,32 @@
         }
     });
 
+    function renderSmsItem(smsItem) {
+        if (!smsItem) return;
+        const latestBox = document.getElementById('latestSmsBox');
+        if (latestBox) {
+            latestBox.innerText = `[${smsItem.mode || 'LOCAL_LOG_ONLY'}] ${smsItem.preview || ''}`;
+        }
+        const listEl = document.getElementById('smsLogList');
+        if (listEl) {
+            if (listEl.querySelector('li.text-muted')) {
+                listEl.innerHTML = '';
+            }
+            const li = document.createElement('li');
+            li.className = 'list-group-item small';
+            li.innerText = `${smsItem.preview || ''} (${smsItem.mode || 'LOCAL_LOG_ONLY'})`;
+            listEl.prepend(li);
+        }
+    }
+
+    socket.on('brac-sms-dispatched', renderSmsItem);
+    socket.on('brac-sms-history', (history) => {
+        if (Array.isArray(history) && history.length > 0) {
+            document.getElementById('smsLogList').innerHTML = '';
+            [...history].reverse().forEach(renderSmsItem);
+        }
+    });
+
     function onTxCreated(record) {
         if (!record) return;
         addTableRow(
@@ -234,6 +285,12 @@
             record.amount,
             record.status || 'Recorded'
         );
+        if (record.smsPreview) {
+            renderSmsItem({
+                preview: record.smsPreview,
+                mode: record.smsStatus || 'LOCAL_LOG_ONLY'
+            });
+        }
     }
 
     socket.on('brac-tx-created', onTxCreated);
@@ -245,6 +302,7 @@
         document.querySelectorAll('#navMenu .nav-link').forEach(a => a.classList.remove('active'));
         if (el) el.classList.add('active');
         if (secId === 'ledger') fetchTxList();
+        if (secId === 'sms-hub') fetchSmsLogs();
     }
 
     function addTableRow(txId, acc, type, amt, status = 'Recorded') {
@@ -279,6 +337,7 @@
                     accountNumber: '2071024810001',
                     txType: 'Pay Simulation',
                     amount: '190,226.18',
+                    phoneNumber: '01719732134',
                     referenceNote: 'Quick pay button'
                 }
             });
@@ -286,9 +345,16 @@
             if (r) {
                 addTableRow(r.txId, r.accountNumber, r.txType, r.amount, r.status);
             }
+            if (data?.sms) {
+                renderSmsItem(data.sms);
+            }
         } catch (err) {
             const localId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
             addTableRow(localId, '2071024810001', 'Pay Simulation', '190,226.18', 'Offline Fallback');
+            renderSmsItem({
+                preview: `BRAC Agent Sim: TX ${localId} recorded for A/C 2071024810001, Amount BDT 190,226.18. Ref Phone: 01719732134`,
+                mode: 'OFFLINE_PREVIEW'
+            });
         }
     }
 
@@ -297,6 +363,7 @@
         const txInfo = {
             accountNumber: document.getElementById('accNo').value,
             amount: document.getElementById('txAmount').value,
+            phoneNumber: document.getElementById('txPhone').value,
             txType: document.getElementById('txType').value,
             referenceNote: document.getElementById('txNote').value
         };
@@ -311,18 +378,25 @@
                 rec.amount || txInfo.amount,
                 rec.status || 'Recorded'
             );
-            alert('রেকর্ড সংরক্ষিত হয়েছে');
+            if (data?.sms) {
+                renderSmsItem(data.sms);
+            }
+            alert('রেকর্ড ও SMS লগ সংরক্ষিত হয়েছে');
             showSection('dashboard', document.querySelector('#navMenu .nav-link'));
         } catch (err) {
             const localId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
             addTableRow(localId, txInfo.accountNumber, txInfo.txType, txInfo.amount, 'Local UI Fallback');
-            alert('সার্ভার অফলাইন; লোকাল UI রো যুক্ত হয়েছে');
+            renderSmsItem({
+                preview: `BRAC Agent Sim: TX ${localId} recorded for A/C ${txInfo.accountNumber}, Amount BDT ${txInfo.amount}. Ref Phone: ${txInfo.phoneNumber}`,
+                mode: 'OFFLINE_PREVIEW'
+            });
+            alert('সার্ভার অফলাইন; লোকাল UI রো ও SMS প্রিভিউ যুক্ত হয়েছে');
         }
     }
 
     async function runAiTx() {
         const prompt = document.getElementById('aiPrompt').value.trim() ||
-            '2071024810001 অ্যাকাউন্টের Pay 190,226.18 BDT প্রসেস করো।';
+            '2071024810001 অ্যাকাউন্টের Pay 190,226.18 BDT প্রসেস করো, নম্বর 01719732134।';
         const log = document.getElementById('aiLog');
         log.innerText = 'প্রসেস হচ্ছে...';
 
@@ -332,6 +406,9 @@
             const r = data.record || data.demoRecord;
             if (r) {
                 addTableRow(r.txId, r.accountNumber, r.txType, r.amount, r.status);
+            }
+            if (data?.sms) {
+                renderSmsItem(data.sms);
             }
         } catch (err) {
             log.innerText = JSON.stringify({ mode: 'OFFLINE_PREVIEW', error: err.message }, null, 2);
@@ -352,6 +429,17 @@
                         <td><span class="badge bg-primary">${r.status}</span></td>
                     </tr>
                 `).join('');
+            }
+        } catch (_) {}
+    }
+
+    async function fetchSmsLogs() {
+        try {
+            const res = await fetch('/api/brac-sms-logs');
+            const result = await res.json();
+            if (result.success && Array.isArray(result.data) && result.data.length > 0) {
+                document.getElementById('smsLogList').innerHTML = '';
+                [...result.data].reverse().forEach(renderSmsItem);
             }
         } catch (_) {}
     }
