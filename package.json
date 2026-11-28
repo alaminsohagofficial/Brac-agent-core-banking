@@ -15,3 +15,538 @@
     "socket.io": "^4.8.1"
   }
 }
+```[span_6](start_span)[span_6](end_span)
+
+---
+
+### ২. `.env.example`
+
+```env
+PORT=3001
+GEMINI_API_KEY=your_actual_gemini_api_key_here
+GEMINI_MODEL=gemini-2.5-flash
+MONGO_URI=mongodb://localhost:27017/brac_agent_demo_db
+```[span_7](start_span)[span_7](end_span)
+
+---
+
+### ৩. `models/AgentTxModel.js`
+
+```javascript
+const mongoose = require('mongoose');
+
+const AgentTxSchema = new mongoose.Schema(
+    {
+        txId: { type: String, required: true, unique: true },
+        accountNumber: { type: String, required: true },
+        txType: { type: String, required: true },
+        amount: { type: String, required: true },
+        channel: { type: String, default: 'BRAC Agent Banking (Demo)' },
+        referenceNote: { type: String, default: 'Sample Local Simulation' },
+        status: { type: String, default: 'Demo Recorded' }
+    },
+    {
+        timestamps: true
+    }
+);
+
+module.exports = mongoose.model('AgentTx', AgentTxSchema);
+```[span_8](start_span)[span_8](end_span)
+
+---
+
+### ৪. `server.js` (Express + Socket.IO + MongoDB + Gemini ডেমো ব্যাকএন্ড)
+
+```javascript
+const http = require('http');
+const express = require('express');
+const axios = require('axios');
+const cors = require('cors');
+const mongoose = require('mongoose');
+const { Server } = require('socket.io');
+require('dotenv').config();
+
+const AgentTx = require('./models/AgentTxModel');
+
+const app = express();
+const server = http.createServer(app);
+const io = new Server(server, {
+    cors: { origin: '*' }
+});
+
+app.use(express.json());
+app.use(cors());
+app.use(express.static('public'));
+
+const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/brac_agent_demo_db';
+mongoose.connect(mongoUri)
+    .then(() => console.log('BRAC Demo MongoDB connected successfully'))
+    .catch(err => console.error('Database connection error:', err.message));
+
+io.on('connection', (socket) => {
+    console.log('Demo client connected via Socket.IO:', socket.id);
+    socket.on('disconnect', () => {
+        console.log('Demo client disconnected:', socket.id);
+    });
+});
+
+async function parseAgentPromptWithGemini(userPrompt) {
+    const geminiApiKey = process.env.GEMINI_API_KEY;
+    const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const fallbackData = {
+        accountNumber: '2071024810001',
+        txType: 'Demo Pay Simulation',
+        amount: '190,226.18',
+        note: 'Sample local test entry'
+    };
+
+    if (!geminiApiKey) {
+        return { ...fallbackData, mode: 'LOCAL_MOCK_NO_API_KEY' };
+    }
+
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
+
+    try {
+        const response = await axios.post(endpoint, {
+            contents: [{
+                parts: [{
+                    text: `Extract JSON with keys (accountNumber, txType, amount, note) from this text. Keep accountNumber as exact string and preserve decimals like 190,226.18. Return ONLY valid JSON: "${userPrompt}"`
+                }]
+            }]
+        });
+
+        const rawText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const cleanedJSON = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+        return JSON.parse(cleanedJSON);
+    } catch (error) {
+        console.error('Gemini API Error:', error.message);
+        return { ...fallbackData, error: 'Gemini API fallback used' };
+    }
+}
+
+app.post('/api/brac-demo-tx', async (req, res) => {
+    try {
+        const { userPrompt, txInfo } = req.body || {};
+        const aiParsed = await parseAgentPromptWithGemini(
+            userPrompt || 'Demo entry for account 2071024810001 with balance 190,226.18'
+        );
+
+        const payload = {
+            accountNumber: String(txInfo?.accountNumber || aiParsed.accountNumber || '2071024810001'),
+            txType: txInfo?.txType || aiParsed.txType || 'Demo Pay Simulation',
+            amount: String(txInfo?.amount || aiParsed.amount || '190,226.18'),
+            referenceNote: txInfo?.referenceNote || aiParsed.note || 'Local Demo Simulation'
+        };
+
+        const txId = 'BRAC-DEMO-' + Math.floor(100000 + Math.random() * 900000);
+
+        const record = new AgentTx({
+            txId,
+            accountNumber: payload.accountNumber,
+            txType: payload.txType,
+            amount: payload.amount,
+            referenceNote: payload.referenceNote
+        });
+
+        await record.save();
+
+        // Emit real-time event to all connected demo browsers
+        io.emit('brac-demo-tx-created', record);
+
+        res.json({
+            success: true,
+            mode: 'LOCAL_DEMO_SIMULATION',
+            timestamp: new Date().toISOString(),
+            geminiAnalysis: aiParsed,
+            demoRecord: record
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.get('/api/brac-demo-list', async (req, res) => {
+    try {
+        const list = await AgentTx.find().sort({ createdAt: -1 });
+        res.json({ success: true, data: list });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+const PORT = process.env.PORT || 3001;
+server.listen(PORT, () => {
+    console.log(`BRAC Agent Banking Demo Server running on http://localhost:${PORT}`);
+});
+```[span_9](start_span)[span_9](end_span)
+
+---
+
+### ৫. `public/index.html` (Pay সিমুলেশন + Socket.IO রিয়েল-টাইম টেবিল আপডেট সহ)
+
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ব্র্যাক ব্যাংক এজেন্ট ব্যাংকিং - ডেমো সিমুলেশন পোর্টাল</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f6fb;
+            color: #1f2937;
+        }
+        .sidebar {
+            background-color: #003366;
+            color: #fff;
+            min-height: 100vh;
+        }
+        .sidebar .nav-link {
+            color: rgba(255, 255, 255, 0.85);
+            border-radius: 8px;
+            margin-bottom: 6px;
+        }
+        .sidebar .nav-link:hover, .sidebar .nav-link.active {
+            background-color: #f59e0b;
+            color: #111827;
+            font-weight: 600;
+        }
+        .card-custom {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sidebar -->
+        <div class="col-md-3 col-lg-2 sidebar p-3 d-flex flex-column justify-content-between">
+            <div>
+                <div class="text-center py-3 mb-3 border-bottom border-light">
+                    <h4 class="fw-bold mb-0 text-warning">BRAC Bank Demo</h4>
+                    <small class="text-light opacity-75">এজেন্ট ব্যাংকিং সিমুলেটর</small>
+                </div>
+                <ul class="nav flex-column" id="navMenu">
+                    <li class="nav-item">
+                        <a href="#" class="nav-link active" onclick="showSection('dashboard', this)">🏠 ড্যাশবোর্ড</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#" class="nav-link" onclick="showSection('entry', this)">💳 ডেমো Pay / এন্ট্রি</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#" class="nav-link" onclick="showSection('ai-hub', this)">🤖 Gemini AI পার্সার</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="#" class="nav-link" onclick="showSection('ledger', this)">📊 ডেমো লেজার</a>
+                    </li>
+                </ul>
+            </div>
+            <div class="text-center pb-3">
+                <small class="text-light opacity-50">Local Simulation v1.1</small>
+            </div>
+        </div>
+
+        <!-- Main Area -->
+        <div class="col-md-9 col-lg-10 p-4">
+            <div class="d-flex justify-content-between align-items-center mb-4 bg-white p-3 rounded-3 shadow-sm">
+                <div>
+                    <h5 class="fw-bold mb-0 text-primary">ব্র্যাক ব্যাংক এজেন্ট ব্যাংকিং — ডেমো পোর্টাল</h5>
+                    <small class="text-muted">স্যাম্পল অ্যাকাউন্ট: 2071024810001 | Socket.IO Live Demo</small>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span id="liveBadge" class="badge bg-secondary p-2">Socket: Connecting...</span>
+                    <span class="badge bg-warning text-dark p-2">DEMO ONLY</span>
+                </div>
+            </div>
+
+            <!-- Dashboard -->
+            <div id="sec-dashboard" class="app-sec">
+                <div class="row g-4">
+                    <div class="col-md-4">
+                        <div class="card card-custom bg-white p-4 border-start border-primary border-4">
+                            <h6 class="text-muted mb-2">স্যাম্পল অ্যাকাউন্ট নম্বর</h6>
+                            <h4 class="fw-bold text-dark">2071024810001</h4>
+                            <small class="text-primary">String Format Preserved</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card card-custom bg-white p-4 border-start border-success border-4">
+                            <h6 class="text-muted mb-2">ডেমো ব্যালেন্স</h6>
+                            <h4 class="fw-bold text-dark">৳ 190,226.18</h4>
+                            <small class="text-success">Sample BDT Value</small>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card card-custom bg-white p-4 border-start border-warning border-4">
+                            <h6 class="text-muted mb-2">কুইক ডেমো Pay</h6>
+                            <button class="btn btn-sm btn-primary mt-1 fw-bold" onclick="quickDemoPay()">⚡ 190,226.18 Demo Pay</button>
+                            <div class="small text-muted mt-1">Live table sync enabled</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card card-custom mt-4 p-4 bg-white">
+                    <h5 class="fw-bold mb-3">সাম্প্রতিক ডেমো রেকর্ডসমূহ (রিয়েল-টাইম সিঙ্ক)</h5>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>TX ID</th>
+                                    <th>অ্যাকাউন্ট নম্বর</th>
+                                    <th>ধরন</th>
+                                    <th>অ্যামাউন্ট (BDT)</th>
+                                    <th>স্ট্যাটাস</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashRows">
+                                <tr data-tx-id="BRAC-DEMO-100001">
+                                    <td>BRAC-DEMO-100001</td>
+                                    <td>2071024810001</td>
+                                    <td>Sample Balance Snapshot</td>
+                                    <td>190,226.18</td>
+                                    <td><span class="badge bg-primary">Demo Recorded</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Entry Form -->
+            <div id="sec-entry" class="app-sec" style="display: none;">
+                <div class="card card-custom p-4 bg-white">
+                    <h4 class="fw-bold mb-3 text-primary">ডেমো Pay / ট্রানজেকশন এন্ট্রি</h4>
+                    <form onsubmit="submitDemoEntry(event)">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">অ্যাকাউন্ট নম্বর</label>
+                                <input type="text" class="form-control" id="accNo" value="2071024810001">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">অ্যামাউন্ট (BDT)</label>
+                                <input type="text" class="form-control" id="txAmount" value="190,226.18">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">এন্ট্রির ধরন</label>
+                                <input type="text" class="form-control" id="txType" value="Demo Pay Simulation">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">রেফারেন্স নোট</label>
+                                <input type="text" class="form-control" id="txNote" value="Local demo payment simulation">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">ডেমো Pay রেকর্ড সেভ করুন</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- AI Hub -->
+            <div id="sec-ai-hub" class="app-sec" style="display: none;">
+                <div class="card card-custom p-4 bg-white">
+                    <h4 class="fw-bold mb-3 text-primary">🤖 Gemini AI ডেমো পার্সার</h4>
+                    <textarea class="form-control mb-3" id="aiPrompt" rows="3" placeholder="যেমন: অ্যাকাউন্ট 2071024810001 এর ডেমো Pay 190,226.18 BDT প্রসেস করো।"></textarea>
+                    <button class="btn btn-primary px-4 py-2 fw-bold mb-3" onclick="runAiDemo()">AI দিয়ে প্রসেস ও সেভ করুন</button>
+                    <div class="card bg-light p-3 border-0">
+                        <pre id="aiLog" class="mb-0 text-dark small">অপেক্ষা করা হচ্ছে...</pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ledger -->
+            <div id="sec-ledger" class="app-sec" style="display: none;">
+                <div class="card card-custom p-4 bg-white">
+                    <h4 class="fw-bold mb-3 text-primary">ডেমো লেজার রিপোর্ট</h4>
+                    <div class="table-responsive">
+                        <table class="table table-bordered table-striped">
+                            <thead class="table-primary">
+                                <tr>
+                                    <th>TX ID</th>
+                                    <th>অ্যাকাউন্ট নম্বর</th>
+                                    <th>ধরন</th>
+                                    <th>অ্যামাউন্ট</th>
+                                    <th>স্ট্যাটাস</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ledgerRows">
+                                <tr data-tx-id="BRAC-DEMO-100001">
+                                    <td>BRAC-DEMO-100001</td>
+                                    <td>2071024810001</td>
+                                    <td>Sample Balance Snapshot</td>
+                                    <td>190,226.18</td>
+                                    <td><span class="badge bg-primary">Demo Recorded</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+    const socket = io();
+    const liveBadge = document.getElementById('liveBadge');
+
+    socket.on('connect', () => {
+        if (liveBadge) {
+            liveBadge.className = 'badge bg-success p-2';
+            liveBadge.innerText = 'Socket: Live';
+        }
+    });
+
+    socket.on('disconnect', () => {
+        if (liveBadge) {
+            liveBadge.className = 'badge bg-danger p-2';
+            liveBadge.innerText = 'Socket: Offline';
+        }
+    });
+
+    socket.on('brac-demo-tx-created', (record) => {
+        if (!record) return;
+        addTableRow(
+            record.txId,
+            record.accountNumber,
+            record.txType,
+            record.amount,
+            record.status || 'Demo Recorded'
+        );
+    });
+
+    function showSection(secId, el) {
+        document.querySelectorAll('.app-sec').forEach(s => s.style.display = 'none');
+        document.getElementById('sec-' + secId).style.display = 'block';
+        document.querySelectorAll('#navMenu .nav-link').forEach(a => a.classList.remove('active'));
+        if (el) el.classList.add('active');
+        if (secId === 'ledger') fetchDemoList();
+    }
+
+    function addTableRow(txId, acc, type, amt, status = 'Demo Recorded') {
+        if (!txId) return;
+        const safeId = String(txId).replace(/[^a-zA-Z0-9_-]/g, '');
+        if (document.querySelector(`#dashRows tr[data-tx-id="${safeId}"]`)) return;
+
+        const html = `<tr data-tx-id="${safeId}">
+            <td>${txId}</td>
+            <td>${acc}</td>
+            <td>${type}</td>
+            <td>${amt}</td>
+            <td><span class="badge bg-primary">${status}</span></td>
+        </tr>`;
+        document.getElementById('dashRows')?.insertAdjacentHTML('afterbegin', html);
+        document.getElementById('ledgerRows')?.insertAdjacentHTML('afterbegin', html);
+    }
+
+    async function sendDemoTx(payload) {
+        const res = await fetch('/api/brac-demo-tx', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        return res.json();
+    }
+
+    async function quickDemoPay() {
+        try {
+            const data = await sendDemoTx({
+                txInfo: {
+                    accountNumber: '2071024810001',
+                    txType: 'Demo Pay Simulation',
+                    amount: '190,226.18',
+                    referenceNote: 'Quick demo pay button'
+                }
+            });
+            if (data?.demoRecord) {
+                const r = data.demoRecord;
+                addTableRow(r.txId, r.accountNumber, r.txType, r.amount, r.status);
+            }
+        } catch (err) {
+            const localId = 'BRAC-DEMO-' + Math.floor(100000 + Math.random() * 900000);
+            addTableRow(localId, '2071024810001', 'Demo Pay Simulation', '190,226.18', 'Local Offline Fallback');
+        }
+    }
+
+    async function submitDemoEntry(e) {
+        e.preventDefault();
+        const txInfo = {
+            accountNumber: document.getElementById('accNo').value,
+            amount: document.getElementById('txAmount').value,
+            txType: document.getElementById('txType').value,
+            referenceNote: document.getElementById('txNote').value
+        };
+
+        try {
+            const data = await sendDemoTx({ txInfo });
+            const rec = data.demoRecord || {};
+            addTableRow(
+                rec.txId || 'BRAC-DEMO-LOCAL',
+                rec.accountNumber || txInfo.accountNumber,
+                rec.txType || txInfo.txType,
+                rec.amount || txInfo.amount,
+                rec.status || 'Demo Recorded'
+            );
+            alert('ডেমো রেকর্ড সংরক্ষিত হয়েছে');
+            showSection('dashboard', document.querySelector('#navMenu .nav-link'));
+        } catch (err) {
+            const localId = 'BRAC-DEMO-' + Math.floor(100000 + Math.random() * 900000);
+            addTableRow(localId, txInfo.accountNumber, txInfo.txType, txInfo.amount, 'Local UI Fallback');
+            alert('সার্ভার অফলাইন; লোকাল UI ডেমো রো যুক্ত হয়েছে');
+        }
+    }
+
+    async function runAiDemo() {
+        const prompt = document.getElementById('aiPrompt').value.trim() ||
+            '2071024810001 অ্যাকাউন্টের ডেমো Pay 190,226.18 BDT প্রসেস করো।';
+        const log = document.getElementById('aiLog');
+        log.innerText = 'প্রসেস হচ্ছে...';
+
+        try {
+            const data = await sendDemoTx({ userPrompt: prompt });
+            log.innerText = JSON.stringify(data, null, 2);
+            if (data.demoRecord) {
+                const r = data.demoRecord;
+                addTableRow(r.txId, r.accountNumber, r.txType, r.amount, r.status);
+            }
+        } catch (err) {
+            log.innerText = JSON.stringify({ mode: 'OFFLINE_PREVIEW', error: err.message }, null, 2);
+        }
+    }
+
+    async function fetchDemoList() {
+        try {
+            const res = await fetch('/api/brac-demo-list');
+            const result = await res.json();
+            if (result.success && Array.isArray(result.data) && result.data.length > 0) {
+                document.getElementById('ledgerRows').innerHTML = result.data.map(r => `
+                    <tr data-tx-id="${String(r.txId || '').replace(/[^a-zA-Z0-9_-]/g, '')}">
+                        <td>${r.txId}</td>
+                        <td>${r.accountNumber}</td>
+                        <td>${r.txType}</td>
+                        <td>${r.amount}</td>
+                        <td><span class="badge bg-primary">${r.status}</span></td>
+                    </tr>
+                `).join('');
+            }
+        } catch (_) {}
+    }
+</script>
+
+</body>
+</html>
+```[span_10](start_span)[span_10](end_span)[span_11](start_span)[span_11](end_span)
+
+### চালানোর নিয়ম
+1. ফোল্ডারে `npm install` চালিয়ে `socket.io` ও বাকি প্যাকেজ ইনস্টল করুন[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span)।
+2. MongoDB চালু রেখে `npm start` দিয়ে সার্ভার শুরু করুন এবং `http://localhost:3001` ওপেন করুন[span_14](start_span)[span_14](end_span)।
+
+আপনি কি এই কোডটি লোকাল সার্ভারে রান করে টেস্ট করতে চাচ্ছেন, নাকি `.zip` ফাইলে প্যাক করে দিতে হবে?
