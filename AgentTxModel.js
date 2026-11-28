@@ -6,9 +6,9 @@ const AgentTxSchema = new mongoose.Schema(
         accountNumber: { type: String, required: true },
         txType: { type: String, required: true },
         amount: { type: String, required: true },
-        channel: { type: String, default: 'BRAC Agent Banking (Demo)' },
-        referenceNote: { type: String, default: 'Sample Local Simulation' },
-        status: { type: String, default: 'Demo Recorded' }
+        channel: { type: String, default: 'BRAC Agent Banking' },
+        referenceNote: { type: String, default: 'Local Simulation Entry' },
+        status: { type: String, default: 'Recorded' }
     },
     {
         timestamps: true

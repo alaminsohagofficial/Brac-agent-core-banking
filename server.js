@@ -18,15 +18,15 @@ app.use(express.json());
 app.use(cors());
 app.use(express.static('public'));
 
-const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/brac_agent_demo_db';
+const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/brac_agent_core_db';
 mongoose.connect(mongoUri)
-    .then(() => console.log('BRAC Demo MongoDB connected successfully'))
+    .then(() => console.log('BRAC MongoDB connected successfully'))
     .catch(err => console.error('Database connection error:', err.message));
 
 io.on('connection', (socket) => {
-    console.log('Demo client connected via Socket.IO:', socket.id);
+    console.log('Client connected via Socket.IO:', socket.id);
     socket.on('disconnect', () => {
-        console.log('Demo client disconnected:', socket.id);
+        console.log('Client disconnected:', socket.id);
     });
 });
 
@@ -35,7 +35,7 @@ async function parseAgentPromptWithGemini(userPrompt) {
     const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
     const fallbackData = {
         accountNumber: '2071024810001',
-        txType: 'Demo Pay Simulation',
+        txType: 'Pay Simulation',
         amount: '190,226.18',
         note: 'Sample local test entry'
     };
@@ -64,21 +64,21 @@ async function parseAgentPromptWithGemini(userPrompt) {
     }
 }
 
-app.post('/api/brac-demo-tx', async (req, res) => {
+async function handleCreateTx(req, res) {
     try {
         const { userPrompt, txInfo } = req.body || {};
         const aiParsed = await parseAgentPromptWithGemini(
-            userPrompt || 'Demo entry for account 2071024810001 with balance 190,226.18'
+            userPrompt || 'Entry for account 2071024810001 with balance 190,226.18'
         );
 
         const payload = {
             accountNumber: String(txInfo?.accountNumber || aiParsed.accountNumber || '2071024810001'),
-            txType: txInfo?.txType || aiParsed.txType || 'Demo Pay Simulation',
+            txType: txInfo?.txType || aiParsed.txType || 'Pay Simulation',
             amount: String(txInfo?.amount || aiParsed.amount || '190,226.18'),
-            referenceNote: txInfo?.referenceNote || aiParsed.note || 'Local Demo Simulation'
+            referenceNote: txInfo?.referenceNote || aiParsed.note || 'Local Simulation Entry'
         };
 
-        const txId = 'BRAC-DEMO-' + Math.floor(100000 + Math.random() * 900000);
+        const txId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
 
         const record = new AgentTx({
             txId,
@@ -90,30 +90,36 @@ app.post('/api/brac-demo-tx', async (req, res) => {
 
         await record.save();
 
-        io.emit('brac-demo-tx-created', record);
+        io.emit('brac-tx-created', record);
 
         res.json({
             success: true,
-            mode: 'LOCAL_DEMO_SIMULATION',
+            mode: 'LOCAL_SIMULATION',
             timestamp: new Date().toISOString(),
             geminiAnalysis: aiParsed,
-            demoRecord: record
+            record
         });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
-});
+}
 
-app.get('/api/brac-demo-list', async (req, res) => {
+async function handleGetList(req, res) {
     try {
         const list = await AgentTx.find().sort({ createdAt: -1 });
         res.json({ success: true, data: list });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
-});
+}
+
+app.post('/api/brac-tx', handleCreateTx);
+app.post('/api/brac-demo-tx', handleCreateTx);
+
+app.get('/api/brac-list', handleGetList);
+app.get('/api/brac-demo-list', handleGetList);
 
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
-    console.log(`BRAC Agent Banking Demo Server running on http://localhost:${PORT}`);
+    console.log(`BRAC Agent Banking Server running on http://localhost:${PORT}`);
 });
