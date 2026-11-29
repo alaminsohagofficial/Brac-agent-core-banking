@@ -131,7 +131,7 @@ async function parseAgentPromptWithGemini(userPrompt) {
         return { ...fallbackData, mode: 'LOCAL_MOCK_NO_API_KEY' };
     }
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
+    const endpoint = `https://googleapis.com{modelName}:generateContent?key=${geminiApiKey}`;
 
     try {
         const response = await axios.post(
@@ -236,28 +236,39 @@ async function handleCreateTx(req, res) {
 async function handleGetList(req, res) {
     try {
         if (dbConnected) {
-            const list = await AgentTx.find().sort({ createdAt: -1 });
-            return res.json({ success: true, data: list });
+            const list = await AgentTx.find().sort({ createdAt: -1 }).limit(50);
+            return res.json({
+                success: true,
+                source: 'MONGODB',
+                count: list.length,
+                records: list
+            });
+        } else {
+            return res.json({
+                success: true,
+                source: 'IN_MEMORY',
+                count: memoryRecords.length,
+                records: memoryRecords
+            });
         }
-        res.json({ success: true, data: memoryRecords });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
 }
 
-function handleGetSmsLogs(req, res) {
-    res.json({ success: true, data: smsLogs });
-}
+app.post('/api/tx/create', handleCreateTx);
+app.get('/api/tx/list', handleGetList);
 
-app.post('/api/brac-tx', handleCreateTx);
-app.post('/api/brac-demo-tx', handleCreateTx);
-
-app.get('/api/brac-list', handleGetList);
-app.get('/api/brac-demo-list', handleGetList);
-app.get('/api/brac-sms-logs', handleGetSmsLogs);
-
-const PORT = process.env.PORT || 3001;
-server.listen(PORT, () => {
-    console.log(`BRAC Agent Banking Server running on http://localhost:${PORT}`);
+app.get('/api/health', (req, res) => {
+    res.json({
+        status: 'ACTIVE',
+        dbConnected,
+        socketClients: io.engine.clientsCount,
+        timestamp: new Date().toISOString()
+    });
 });
-        
+
+const PORT = process.env.PORT || 3000;
+server.listen(PORT, () => {
+    console.log(`BRAC Agent & Socket.IO Sync Server running on port ${PORT}`);
+});
