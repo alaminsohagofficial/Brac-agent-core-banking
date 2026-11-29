@@ -149,28 +149,33 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">অ্যাকাউন্ট নম্বর</label>
-                                <input type="text" class="form-control" id="accNo" value="2071024810001">
+                                <input type="text" class="form-control" id="accNo" value="2071024810001" required>
                             </div>
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">অ্যামাউন্ট (BDT)</label>
-                                <input type="text" class="form-control" id="txAmount" value="190,226.18">
+                                <input type="text" class="form-control" id="txAmount" value="190,226.18" required>
                             </div>
                         </div>
                         <div class="row">
                             <div class="col-md-4 mb-3">
                                 <label class="form-label">রেফারেন্স / SMS নম্বর</label>
-                                <input type="text" class="form-control" id="txPhone" value="01719732134">
+                                <input type="text" class="form-control" id="txPhone" value="01719732134" required>
                             </div>
                             <div class="col-md-4 mb-3">
-                                <label class="form-label">এন্ট্রির ধরন</label>
-                                <input type="text" class="form-control" id="txType" value="Pay Simulation">
+                                <label class="form-label">ট্রানজেকশনের ধরন</label>
+                                <select class="form-select" id="txType">
+                                    <option value="Palli Bidyut Bill Pay">Palli Bidyut Bill Pay</option>
+                                    <option value="Pay Simulation">Pay Simulation</option>
+                                    <option value="Fund Transfer">Fund Transfer</option>
+                                    <option value="Cash Deposit">Cash Deposit</option>
+                                </select>
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label class="form-label">রেফারেন্স নোট</label>
-                                <input type="text" class="form-control" id="txNote" value="Local payment simulation">
+                                <input type="text" class="form-control" id="txNote" value="Automated Utility Sync">
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">Pay রেকর্ড ও SMS লগ সেভ করুন</button>
+                        <button type="submit" class="btn btn-primary fw-bold px-4" id="submitBtn">💳 কনফার্ম ও SMS পাঠান</button>
                     </form>
                 </div>
             </div>
@@ -178,270 +183,13 @@
             <!-- SMS Hub -->
             <div id="sec-sms-hub" class="app-sec" style="display: none;">
                 <div class="card card-custom p-4 bg-white">
-                    <h4 class="fw-bold mb-2 text-primary">📩 লোকাল SMS সিমুলেশন লগ</h4>
-                    <p class="text-muted small">এটি কোনো আসল SMS পাঠায় না; ট্রানজেকশন রেকর্ড হলে লোকাল প্রিভিউ লগ দেখায়।</p>
-                    <ul class="list-group" id="smsLogList">
-                        <li class="list-group-item text-muted small">কোনো SMS লগ নেই।</li>
-                    </ul>
+                    <h4 class="fw-bold mb-3 text-primary">📩 লাইভ SMS ডিসপ্যাচ লগ</h4>
+                    <div id="smsListContainer" class="list-group">
+                        <div class="list-group-item text-muted small">কোনো লাইভ SMS লগ পাওয়া যায়নি।</div>
+                    </div>
                 </div>
             </div>
 
-            <!-- AI Hub -->
+            <!-- Gemini AI Parser -->
             <div id="sec-ai-hub" class="app-sec" style="display: none;">
-                <div class="card card-custom p-4 bg-white">
-                    <h4 class="fw-bold mb-3 text-primary">🤖 Gemini AI পার্সার</h4>
-                    <textarea class="form-control mb-3" id="aiPrompt" rows="3" placeholder="যেমন: অ্যাকাউন্ট 2071024810001 এর Pay 190,226.18 BDT প্রসেস করো, নম্বর 01719732134।"></textarea>
-                    <button type="button" class="btn btn-primary px-4 py-2 fw-bold mb-3" onclick="runAiTx()">AI দিয়ে প্রসেস ও সেভ করুন</button>
-                    <div class="card bg-light p-3 border-0">
-                        <pre id="aiLog" class="mb-0 text-dark small">অপেক্ষা করা হচ্ছে...</pre>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Ledger -->
-            <div id="sec-ledger" class="app-sec" style="display: none;">
-                <div class="card card-custom p-4 bg-white">
-                    <h4 class="fw-bold mb-3 text-primary">লেজার রিপোর্ট</h4>
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-striped">
-                            <thead class="table-primary">
-                                <tr>
-                                    <th>TX ID</th>
-                                    <th>অ্যাকাউন্ট নম্বর</th>
-                                    <th>ধরন</th>
-                                    <th>অ্যামাউন্ট</th>
-                                    <th>স্ট্যাটাস</th>
-                                </tr>
-                            </thead>
-                            <tbody id="ledgerRows">
-                                <tr data-tx-id="BRAC-TX-100001">
-                                    <td>BRAC-TX-100001</td>
-                                    <td>2071024810001</td>
-                                    <td>Sample Balance Snapshot</td>
-                                    <td>190,226.18</td>
-                                    <td><span class="badge bg-primary">Recorded</span></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-        </div>
-    </div>
-</div>
-
-<script src="/socket.io/socket.io.js"></script>
-<script>
-    const socket = io();
-    const liveBadge = document.getElementById('liveBadge');
-
-    socket.on('connect', () => {
-        if (liveBadge) {
-            liveBadge.className = 'badge bg-success p-2';
-            liveBadge.innerText = 'Socket: Live';
-        }
-    });
-
-    socket.on('disconnect', () => {
-        if (liveBadge) {
-            liveBadge.className = 'badge bg-danger p-2';
-            liveBadge.innerText = 'Socket: Offline';
-        }
-    });
-
-    function renderSmsItem(smsItem) {
-        if (!smsItem) return;
-        const latestBox = document.getElementById('latestSmsBox');
-        if (latestBox) {
-            latestBox.innerText = `[${smsItem.mode || 'LOCAL_LOG_ONLY'}] ${smsItem.preview || ''}`;
-        }
-        const listEl = document.getElementById('smsLogList');
-        if (listEl) {
-            if (listEl.querySelector('li.text-muted')) {
-                listEl.innerHTML = '';
-            }
-            const li = document.createElement('li');
-            li.className = 'list-group-item small';
-            li.innerText = `${smsItem.preview || ''} (${smsItem.mode || 'LOCAL_LOG_ONLY'})`;
-            listEl.prepend(li);
-        }
-    }
-
-    socket.on('brac-sms-dispatched', renderSmsItem);
-    socket.on('brac-sms-history', (history) => {
-        if (Array.isArray(history) && history.length > 0) {
-            const listEl = document.getElementById('smsLogList');
-            if (listEl) {
-                listEl.innerHTML = '';
-                [...history].reverse().forEach(renderSmsItem);
-            }
-        }
-    });
-
-    function onTxCreated(record) {
-        if (!record) return;
-        addTableRow(
-            record.txId,
-            record.accountNumber,
-            record.txType,
-            record.amount,
-            record.status || 'Recorded'
-        );
-        if (record.smsPreview) {
-            renderSmsItem({
-                preview: record.smsPreview,
-                mode: record.smsStatus || 'LOCAL_LOG_ONLY'
-            });
-        }
-    }
-
-    socket.on('brac-tx-created', onTxCreated);
-    socket.on('brac-demo-tx-created', onTxCreated);
-
-    function showSection(secId, el) {
-        document.querySelectorAll('.app-sec').forEach(s => s.style.display = 'none');
-        document.getElementById('sec-' + secId).style.display = 'block';
-        document.querySelectorAll('#navMenu .nav-link').forEach(a => a.classList.remove('active'));
-        if (el) el.classList.add('active');
-        if (secId === 'ledger') fetchTxList();
-        if (secId === 'sms-hub') fetchSmsLogs();
-    }
-
-    function addTableRow(txId, acc, type, amt, status = 'Recorded') {
-        if (!txId) return;
-        const safeId = String(txId).replace(/[^a-zA-Z0-9_-]/g, '');
-        if (document.querySelector(`#dashRows tr[data-tx-id="${safeId}"]`)) return;
-
-        const html = `<tr data-tx-id="${safeId}">
-            <td>${txId}</td>
-            <td>${acc}</td>
-            <td>${type}</td>
-            <td>${amt}</td>
-            <td><span class="badge bg-primary">${status}</span></td>
-        </tr>`;
-        document.getElementById('dashRows')?.insertAdjacentHTML('afterbegin', html);
-        document.getElementById('ledgerRows')?.insertAdjacentHTML('afterbegin', html);
-    }
-
-    async function sendTx(payload) {
-        const res = await fetch('/api/brac-tx', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-        if (!res.ok) {
-            throw new Error(`HTTP error ${res.status}`);
-        }
-        return res.json();
-    }
-
-    async function quickPay() {
-        try {
-            const data = await sendTx({
-                txInfo: {
-                    accountNumber: '2071024810001',
-                    txType: 'Pay Simulation',
-                    amount: '190,226.18',
-                    phoneNumber: '01719732134',
-                    referenceNote: 'Quick pay button'
-                }
-            });
-            const r = data?.record || data?.demoRecord;
-            if (r) {
-                addTableRow(r.txId, r.accountNumber, r.txType, r.amount, r.status);
-            }
-            if (data?.sms) {
-                renderSmsItem(data.sms);
-            }
-        } catch (err) {
-            const localId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
-            addTableRow(localId, '2071024810001', 'Pay Simulation', '190,226.18', 'Offline Fallback');
-            renderSmsItem({
-                preview: `BRAC Agent Sim: TX ${localId} recorded for A/C 2071024810001, Amount BDT 190,226.18. Ref Phone: 01719732134`,
-                mode: 'OFFLINE_PREVIEW'
-            });
-        }
-    }
-
-    async function submitEntry(e) {
-        e.preventDefault();
-        const txInfo = {
-            accountNumber: document.getElementById('accNo').value,
-            amount: document.getElementById('txAmount').value,
-            phoneNumber: document.getElementById('txPhone').value,
-            txType: document.getElementById('txType').value,
-            referenceNote: document.getElementById('txNote').value
-        };
-
-        try {
-            const data = await sendTx({ txInfo });
-            const rec = data.record || data.demoRecord || {};
-            addTableRow(
-                rec.txId || 'BRAC-TX-LOCAL',
-                rec.accountNumber || txInfo.accountNumber,
-                rec.txType || txInfo.txType,
-                rec.amount || txInfo.amount,
-                rec.status || 'Recorded'
-            );
-            if (data?.sms) {
-                renderSmsItem(data.sms);
-            }
-            alert('রেকর্ড ও SMS লগ সংরক্ষিত হয়েছে');
-            showSection('dashboard', document.querySelector('#navMenu .nav-link'));
-        } catch (err) {
-            const localId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
-            addTableRow(localId, txInfo.accountNumber, txInfo.txType, txInfo.amount, 'Local UI Fallback');
-            renderSmsItem({
-                preview: `BRAC Agent Sim: TX ${localId} recorded for A/C ${txInfo.accountNumber}, Amount BDT ${txInfo.amount}. Ref Phone: ${txInfo.phoneNumber}`,
-                mode: 'OFFLINE_PREVIEW'
-            });
-            alert('সার্ভার অফলাইন; লোকাল UI রো ও SMS প্রিভিউ যুক্ত হয়েছে');
-        }
-    }
-
-    async function runAiTx() {
-        const prompt = document.getElementById('aiPrompt').value.trim() ||
-            '2071024810001 অ্যাকাউন্টের Pay 190,226.18 BDT প্রসেস করো, নম্বর 01719732134।';
-        const log = document.getElementById('aiLog');
-        log.innerText = 'প্রসেস হচ্ছে...';
-
-        try {
-            const data = await sendTx({ userPrompt: prompt });
-            log.innerText = JSON.stringify(data, null, 2);
-            const r = data.record || data.demoRecord;
-            if (r) {
-                addTableRow(r.txId, r.accountNumber, r.txType, r.amount, r.status);
-            }
-            if (data?.sms) {
-                renderSmsItem(data.sms);
-            }
-        } catch (err) {
-            log.innerText = JSON.stringify({ mode: 'OFFLINE_PREVIEW', error: err.message }, null, 2);
-        }
-    }
-
-    async function fetchTxList() {
-        try {
-            const res = await fetch('/api/brac-list');
-            const result = await res.json();
-            if (result.success && Array.isArray(result.data) && result.data.length > 0) {
-                document.getElementById('ledgerRows').innerHTML = result.data.map(r => `
-                    <tr data-tx-id="${String(r.txId || '').replace(/[^a-zA-Z0-9_-]/g, '')}">
-                        <td>${r.txId}</td>
-                        <td>${r.accountNumber}</td>
-                        <td>${r.txType}</td>
-                        <td>${r.amount}</td>
-                        <td><span class="badge bg-primary">${r.status}</span></td>
-                    </tr>
-                `).join('');
-            }
-        } catch (_) {}
-    }
-
-    async function fetchSmsLogs() {
-        try {
-            const res = await fetch('/api/brac-sms-logs');
-            const result = await res.json();
-            if (result.success && Array.isArray(result.data) && result.data.length > 0) {
-                const listEl = document.
+                
