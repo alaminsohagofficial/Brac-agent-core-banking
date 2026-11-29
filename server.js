@@ -256,19 +256,32 @@ async function handleGetList(req, res) {
     }
 }
 
+// README.md অনুযায়ী মূল রাউটসমূহ
+app.post('/api/brac-tx', handleCreateTx);
+app.get('/api/brac-list', handleGetList);
+app.get('/api/brac-sms-logs', (req, res) => {
+    res.json({
+        success: true,
+        count: smsLogs.length,
+        logs: smsLogs
+    });
+});
+
+// ব্যাকওয়ার্ড কম্প্যাটিবিলিটি রাউট
 app.post('/api/tx/create', handleCreateTx);
 app.get('/api/tx/list', handleGetList);
 
 app.get('/api/health', (req, res) => {
     res.json({
         status: 'ACTIVE',
+        port: PORT,
         dbConnected,
         socketClients: io.engine.clientsCount,
         timestamp: new Date().toISOString()
     });
 });
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
-    console.log(`BRAC Agent & Socket.IO Sync Server running on port ${PORT}`);
+    console.log(`BRAC Agent & Socket.IO Sync Server running on http://localhost:${PORT}`);
 });
