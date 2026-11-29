@@ -14,7 +14,7 @@ const io = new Server(server, {
     cors: { origin: '*' }
 });
 
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(cors());
 app.use(express.static('public'));
 
@@ -93,6 +93,29 @@ async function dispatchSmsNotification(record, phoneNumber) {
     return result;
 }
 
+function parseJsonFromGeminiText(rawText) {
+    if (!rawText || typeof rawText !== 'string') return null;
+    const cleaned = rawText
+        .replace(/```json/gi, '')
+        .replace(/```/g, '')
+        .trim();
+
+    try {
+        return JSON.parse(cleaned);
+    } catch (_) {
+        const start = cleaned.indexOf('{');
+        const end = cleaned.lastIndexOf('}');
+        if (start !== -1 && end !== -1 && end > start) {
+            try {
+                return JSON.parse(cleaned.slice(start, end + 1));
+            } catch (__) {
+                return null;
+            }
+        }
+        return null;
+    }
+}
+
 async function parseAgentPromptWithGemini(userPrompt) {
     const geminiApiKey = process.env.GEMINI_API_KEY;
     const modelName = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -111,17 +134,24 @@ async function parseAgentPromptWithGemini(userPrompt) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
 
     try {
-        const response = await axios.post(endpoint, {
-            contents: [{
-                parts: [{
-                    text: `Extract JSON with keys (accountNumber, txType, amount, phoneNumber, note) from this text. Keep accountNumber and phoneNumber as exact strings and preserve decimals like 190,226.18. Return ONLY valid JSON: "${userPrompt}"`
+        const response = await axios.post(
+            endpoint,
+            {
+                contents: [{
+                    parts: [{
+                        text: `Extract JSON with keys (accountNumber, txType, amount, phoneNumber, note) from this text. Keep accountNumber and phoneNumber as exact strings and preserve decimals like 190,226.18. Return ONLY valid JSON: "${userPrompt}"`
+                    }]
                 }]
-            }]
-        });
+            },
+            { timeout: 8000 }
+        );
 
-        const rawText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const cleanedJSON = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-        return JSON.parse(cleanedJSON);
+        const rawText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        const parsed = parseJsonFromGeminiText(rawText);
+        if (!parsed || typeof parsed !== 'object') {
+            return { ...fallbackData, error: 'Gemini JSON parse fallback used' };
+        }
+        return { ...fallbackData, ...parsed };
     } catch (error) {
         console.error('Gemini API Error:', error.message);
         return { ...fallbackData, error: 'Gemini API fallback used' };
@@ -140,11 +170,11 @@ async function handleCreateTx(req, res) {
         ).trim();
 
         const payload = {
-            accountNumber: String(txInfo?.accountNumber || aiParsed.accountNumber || '2071024810001'),
-            txType: txInfo?.txType || aiParsed.txType || 'Pay Simulation',
-            amount: String(txInfo?.amount || aiParsed.amount || '190,226.18'),
+            accountNumber: String(txInfo?.accountNumber || aiParsed.accountNumber || '2071024810001').trim(),
+            txType: String(txInfo?.txType || aiParsed.txType || 'Pay Simulation').trim(),
+            amount: String(txInfo?.amount || aiParsed.amount || '190,226.18').trim(),
             phoneNumber,
-            referenceNote: txInfo?.referenceNote || aiParsed.note || 'Local Simulation Entry'
+            referenceNote: String(txInfo?.referenceNote || aiParsed.note || 'Local Simulation Entry').trim()
         };
 
         const txId = 'BRAC-TX-' + Math.floor(100000 + Math.random() * 900000);
@@ -183,6 +213,10 @@ async function handleCreateTx(req, res) {
 
         const smsResult = await dispatchSmsNotification(record, phoneNumber);
         record.smsStatus = smsResult.mode;
+
+        if (dbConnected && record?._id) {
+            await AgentTx.updateOne({ _id: record._id }, { $set: { smsStatus: smsResult.mode } }).catch(() => {});
+        }
 
         io.emit('brac-tx-created', record);
 
@@ -226,3 +260,4 @@ const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
     console.log(`BRAC Agent Banking Server running on http://localhost:${PORT}`);
 });
+        
