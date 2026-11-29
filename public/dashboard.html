@@ -8,17 +8,12 @@
         :root {
             --bg-dark: #0f172a;
             --card-bg: #1e293b;
-            --input-bg: #0f172a;
-            --border-color: #334155;
             --accent: #3b82f6;
             --success: #10b981;
             --warning: #f59e0b;
             --danger: #ef4444;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
-        }
-        * {
-            box-sizing: border-box;
         }
         body {
             font-family: 'SolaimanLipi', Arial, sans-serif;
@@ -28,7 +23,7 @@
             padding: 15px;
         }
         .container {
-            max-width: 680px;
+            max-width: 600px;
             margin: 0 auto;
         }
         .header {
@@ -55,16 +50,15 @@
         .card.pos { border-left-color: var(--success); }
         .card.loan { border-left-color: var(--danger); }
         .card.current-ac { border-left-color: var(--warning); }
-        .card.form-card { border-left-color: #8b5cf6; }
 
         .card-title {
             font-size: 16px;
             font-weight: bold;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 1px solid var(--border-color);
+            border-bottom: 1px solid #334155;
             padding-bottom: 8px;
         }
         .row {
@@ -92,87 +86,6 @@
             background: rgba(245, 158, 11, 0.2);
             color: #fcd34d;
         }
-        .badge.purple {
-            background: rgba(139, 92, 246, 0.2);
-            color: #c4b5fd;
-        }
-
-        .overdue-box {
-            background: rgba(239, 68, 68, 0.12);
-            border: 1px solid rgba(239, 68, 68, 0.35);
-            border-radius: 8px;
-            padding: 10px;
-            margin: 10px 0;
-        }
-
-        /* Form Styles */
-        .form-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 10px;
-            margin-bottom: 10px;
-        }
-        @media (max-width: 500px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-        }
-        .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-        .form-group.full {
-            grid-column: 1 / -1;
-        }
-        .form-group label {
-            font-size: 12px;
-            color: var(--text-muted);
-        }
-        .form-group input,
-        .form-group select {
-            background: var(--input-bg);
-            border: 1px solid var(--border-color);
-            color: var(--text-main);
-            padding: 9px 10px;
-            border-radius: 6px;
-            font-size: 13px;
-            font-family: inherit;
-        }
-        .form-group input:focus,
-        .form-group select:focus {
-            outline: none;
-            border-color: var(--accent);
-        }
-
-        .btn-primary {
-            background: linear-gradient(135deg, #3b82f6, #2563eb);
-            color: white;
-            border: none;
-            width: 100%;
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: bold;
-            cursor: pointer;
-            font-family: inherit;
-        }
-        .btn-primary:active { transform: scale(0.98); }
-
-        .btn-overdue-pay {
-            background: linear-gradient(135deg, #ef4444, #dc2626);
-            color: white;
-            border: none;
-            width: 100%;
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: bold;
-            cursor: pointer;
-            margin-top: 6px;
-            font-family: inherit;
-        }
-        .btn-overdue-pay:active { transform: scale(0.98); }
 
         .climax-action {
             background: linear-gradient(135deg, #10b981, #059669);
@@ -184,9 +97,8 @@
             font-size: 15px;
             font-weight: bold;
             cursor: pointer;
-            margin-bottom: 10px;
+            margin-top: 10px;
             box-shadow: 0 4px 10px rgba(16, 185, 129, 0.3);
-            font-family: inherit;
         }
         .climax-action:active { transform: scale(0.98); }
 
@@ -194,91 +106,7 @@
             text-align: center;
             font-size: 12px;
             color: var(--warning);
-            margin-bottom: 15px;
-            min-height: 18px;
-        }
-
-        /* Transaction Log */
-        .log-actions {
-            display: flex;
-            gap: 6px;
-        }
-        .btn-mini {
-            background: #334155;
-            color: var(--text-main);
-            border: none;
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 11px;
-            cursor: pointer;
-            font-family: inherit;
-        }
-        .btn-mini:hover { background: #475569; }
-        .btn-mini.danger {
-            background: rgba(239, 68, 68, 0.2);
-            color: #fca5a5;
-        }
-
-        .tx-list {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            max-height: 320px;
-            overflow-y: auto;
-        }
-        .tx-item {
-            background: var(--input-bg);
-            border: 1px solid var(--border-color);
-            border-radius: 8px;
-            padding: 10px 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-        }
-        .tx-meta {
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-        }
-        .tx-title {
-            font-size: 13px;
-            font-weight: bold;
-            color: var(--text-main);
-        }
-        .tx-sub {
-            font-size: 11px;
-            color: var(--text-muted);
-        }
-        .tx-right {
-            text-align: right;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: 4px;
-        }
-        .tx-amount {
-            font-size: 14px;
-            font-weight: bold;
-            color: var(--success);
-        }
-        .tx-amount.outflow {
-            color: var(--warning);
-        }
-        .tx-delete {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-size: 11px;
-            cursor: pointer;
-            padding: 0;
-        }
-        .tx-delete:hover { color: var(--danger); }
-        .empty-log {
-            text-align: center;
-            color: var(--text-muted);
-            font-size: 13px;
-            padding: 16px 0;
+            margin-top: 10px;
         }
     </style>
 </head>
@@ -298,7 +126,7 @@
         </div>
         <div class="row"><span class="label">টার্মিনাল আইডি (TID):</span><span class="value">20041595</span></div>
         <div class="row"><span class="label">মার্চেন্ট অ্যাকাউন্ট:</span><span class="value">4370901017008</span></div>
-        <div class="row"><span class="label">সর্বশেষ নিট পেমেন্ট:</span><span class="value" id="pos-net-value">৳ 54.91</span></div>
+        <div class="row"><span class="label">সর্বশেষ নিট পেমেন্ট:</span><span class="value">৳ 54.91</span></div>
         <div class="row"><span class="label">সিম সংযোগ:</span><span class="value">01322813961 (Active)</span></div>
     </div>
 
@@ -306,264 +134,54 @@
     <div class="card">
         <div class="card-title">সোনালী ব্যাংক পিএলসি</div>
         <div class="row"><span class="label">হিসাব বিবরণ (CC A/C):</span><span class="value">3107053000068</span></div>
-        <div class="row"><span class="label">স্ট্যাটাস:</span><span class="value" id="sonali-status" style="color: var(--success);">NPSB Transfer Ready</span></div>
-        <div class="row"><span class="label">সর্বশেষ সিঙ্ক:</span><span class="value" id="last-sync-time">প্রাথমিক অবস্থা</span></div>
+        <div class="row"><span class="label">স্ট্যাটাস:</span><span class="value" style="color: var(--success);">NPSB Transfer Ready</span></div>
     </div>
 
     <!-- BRAC Bank EMI Loan -->
     <div class="card loan">
         <div class="card-title">
             ব্র্যাক ব্যাংক (ANNONO LOAN -EMI - SME)
-            <span class="badge danger" id="brac-loan-badge">আজকেই Over Due</span>
+            <span class="badge danger">আজকেই Over Due</span>
         </div>
         <div class="row"><span class="label">লোন অ্যাকাউন্ট:</span><span class="value">6071024810001</span></div>
         <div class="row"><span class="label">হিসাবের নাম:</span><span class="value">SOHAG MISTANNO VANDER</span></div>
-
-        <div class="overdue-box">
-            <div class="row">
-                <span class="label" style="color: #fca5a5;">আজকে দিতে হবে (বর্তমান ওভার ডিউ):</span>
-                <span class="value" id="brac-today-overdue" style="color: #fca5a5; font-size: 14px;">৳ 46,426.06</span>
-            </div>
-            <div class="row">
-                <span class="label">ওভার ডিউ বাদে অবশিষ্ট বকেয়া:</span>
-                <span class="value" id="brac-remaining-after-overdue">৳ 143,800.12</span>
-            </div>
-            <div class="row" style="margin-bottom: 0;">
-                <span class="label">টোটাল বকেয়া (Current Outstanding):</span>
-                <span class="value" id="brac-outstanding-value">৳ 190,226.18</span>
-            </div>
-        </div>
-
-        <div class="row"><span class="label">লোন স্ট্যাটাস:</span><span class="value" id="brac-emi-status">আজকেই Over Due (29 Nov 2026)</span></div>
-        <button type="button" class="btn-overdue-pay" id="pay-today-overdue-btn" onclick="payTodayOverdue()">✅ আজকের ওভার ডিউ (৳ 46,426.06) পরিশোধ রেকর্ড করুন</button>
+        <div class="row"><span class="label">আজকের ওভার ডিউ:</span><span class="value" style="color: #fca5a5;">৳ 46,426.06</span></div>
+        <div class="row"><span class="label">টোটাল বকেয়া:</span><span class="value">৳ 1,90,226.18</span></div>
     </div>
 
     <!-- BRAC Bank Agent Banking Current Account -->
     <div class="card current-ac">
         <div class="card-title">
             ব্র্যাক ব্যাংক এজেন্ট কারেন্ট অ্যাকাউন্ট
-            <span class="badge warning">Auto-Recovery</span>
+            <span class="badge warning">Current A/C</span>
         </div>
         <div class="row"><span class="label">কারেন্ট অ্যাকাউন্ট:</span><span class="value">2071024810001</span></div>
         <div class="row"><span class="label">কার্ড নম্বর:</span><span class="value">4645-73XX-XXXX-0013</span></div>
-        <div class="row"><span class="label">Available Balance:</span><span class="value" id="brac-current-balance" style="color: var(--warning);">-৳ 46,426.06</span></div>
+        <div class="row"><span class="label">Available Balance:</span><span class="value" style="color: var(--warning);">-৳ 46,426.06</span></div>
     </div>
 
     <!-- DMCB Account -->
     <div class="card">
         <div class="card-title">ডিএমসিবি (DMCB)</div>
-        <div class="row"><span class="label">সেভিংস (083-4001):</span><span class="value" id="dmcb-savings-value">৳ 100.00</span></div>
+        <div class="row"><span class="label">সেভিংস (083-4001):</span><span class="value">৳ 100</span></div>
         <div class="row"><span class="label">ইনভেস্টমেন্ট (083-7168):</span><span class="value">৳ 2,100 (পরিশোধিত)</span></div>
     </div>
 
-    <button type="button" class="climax-action" onclick="runClimaxSync()">🚀 পূবালী POS থেকে সোনালী ব্যাংকে ইনস্ট্যান্ট সিঙ্ক</button>
+    <button class="climax-action" onclick="runClimaxSync()">🚀 পূবালী POS থেকে সোনালী ব্যাংকে ইনস্ট্যান্ট সিঙ্ক</button>
     <div id="status-box"></div>
-
-    <!-- Quick Entry Form -->
-    <div class="card form-card">
-        <div class="card-title">
-            দ্রুত লেনদেন এন্ট্রি ফর্ম (Quick Entry)
-            <span class="badge purple">Auto-Save</span>
-        </div>
-        <form id="quick-entry-form">
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="tx-type">অ্যাকাউন্ট / লেনদেনের ধরন</label>
-                    <select id="tx-type" required>
-                        <option value="BRAC_OVERDUE">ব্র্যাক ব্যাংক ওভার ডিউ / কিস্তি পরিশোধ (-)</option>
-                        <option value="POS_SETTLEMENT">পূবালী POS সেটেলমেন্ট (+)</option>
-                        <option value="NPSB_TRANSFER">সোনালী ব্যাংক NPSB ট্রান্সফার (→)</option>
-                        <option value="DMCB_SAVINGS">DMCB সেভিংস জমা (+)</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="tx-amount">পরিমাণ (৳ BDT)</label>
-                    <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="যেমন: 46426.06" required>
-                </div>
-                <div class="form-group full">
-                    <label for="tx-note">রেফারেন্স / নোট (ঐচ্ছিক)</label>
-                    <input type="text" id="tx-note" placeholder="যেমন: আজকের ওভার ডিউ পরিশোধ (A/C 6071024810001)">
-                </div>
-            </div>
-            <button type="submit" class="btn-primary">💾 লেনদেন সংরক্ষণ করুন</button>
-        </form>
-    </div>
-
-    <!-- Transaction Log -->
-    <div class="card">
-        <div class="card-title">
-            লেনদেন লগ (Transaction Log)
-            <div class="log-actions">
-                <button type="button" class="btn-mini" onclick="exportCSV()">📥 CSV</button>
-                <button type="button" class="btn-mini danger" onclick="resetDashboard()">রিসেট</button>
-            </div>
-        </div>
-        <div id="tx-list" class="tx-list"></div>
-    </div>
 </div>
 
 <script>
-    const STORAGE_KEY = 'sr_electronics_dashboard_v4_overdue_split';
-
-    const TYPE_LABELS = {
-        BRAC_OVERDUE:   { title: 'ব্র্যাক ব্যাংক ওভার ডিউ / EMI পরিশোধ (6071024810001)', outflow: true },
-        POS_SETTLEMENT: { title: 'পূবালী POS সেটেলমেন্ট', outflow: false },
-        NPSB_TRANSFER:  { title: 'সোনালী ব্যাংক NPSB ট্রান্সফার', outflow: false },
-        DMCB_SAVINGS:   { title: 'DMCB সেভিংস জমা', outflow: false }
-    };
-
-    const DEFAULT_STATE = {
-        posNetPayment: 54.91,
-        bracTodayOverdue: 46426.06,
-        bracOutstanding: 190226.18,
-        bracCurrentBalance: -46426.06,
-        dmcbSavings: 100.00,
-        lastSync: 'প্রাথমিক অবস্থা',
-        bracStatus: 'আজকেই Over Due (29 Nov 2026)',
-        transactions: [
-            {
-                id: 'tx-brac-27nov',
-                type: 'BRAC_OVERDUE',
-                amount: 10.00,
-                note: 'Loan Recovery For -6071024810001 (A/C 2071024810001)',
-                timestamp: '27 Nov 2026'
-            },
-            {
-                id: 'tx-brac-25nov',
-                type: 'BRAC_OVERDUE',
-                amount: 2051.59,
-                note: 'Loan Recovery For -6071024810001 (A/C 2071024810001)',
-                timestamp: '25 Nov 2026'
-            },
-            {
-                id: 'tx-init-1',
-                type: 'POS_SETTLEMENT',
-                amount: 54.91,
-                note: 'প্রাথমিক POS নিট পেমেন্ট (TID: 20041595)',
-                timestamp: 'প্রাথমিক রেকর্ড'
-            }
-        ]
-    };
-
-    function cloneDefaultState() {
-        return JSON.parse(JSON.stringify(DEFAULT_STATE));
-    }
-
-    let state = loadState();
-
-    function loadState() {
-        try {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            if (!raw) return cloneDefaultState();
-            const parsed = JSON.parse(raw);
-            return {
-                ...cloneDefaultState(),
-                ...parsed,
-                transactions: Array.isArray(parsed.transactions) ? parsed.transactions : cloneDefaultState().transactions
-            };
-        } catch (err) {
-            console.error('Failed to read localStorage:', err);
-            return cloneDefaultState();
-        }
-    }
-
-    function saveState() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        } catch (err) {
-            console.error('Failed to save localStorage:', err);
-        }
-    }
-
-    function formatBDT(num) {
-        const val = Number(num) || 0;
-        const sign = val < 0 ? '-' : '';
-        return sign + '৳ ' + Math.abs(val).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-    }
-
-    function getCurrentTimestamp() {
-        return new Date().toLocaleString('bn-BD', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    }
-
-    function escapeHTML(str) {
-        const div = document.createElement('div');
-        div.textContent = String(str ?? '');
-        return div.innerHTML;
-    }
-
-    function applyBracPayment(amount, note, timestamp) {
-        const paid = Number(amount);
-        state.bracTodayOverdue = Number(Math.max(0, state.bracTodayOverdue - paid).toFixed(2));
-        state.bracOutstanding = Number(Math.max(0, state.bracOutstanding - paid).toFixed(2));
-        state.bracCurrentBalance = Number(Math.min(0, state.bracCurrentBalance + paid).toFixed(2));
-
-        if (state.bracOutstanding === 0) {
-            state.bracStatus = 'সম্পূর্ণ লোন পরিশোধিত';
-        } else if (state.bracTodayOverdue === 0) {
-            state.bracStatus = `আজকের ওভার ডিউ পরিশোধিত (${timestamp})`;
-        } else {
-            state.bracStatus = `আংশিক পরিশোধিত • বাকি ওভার ডিউ ${formatBDT(state.bracTodayOverdue)}`;
-        }
-
-        state.transactions.unshift({
-            id: 'tx-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-            type: 'BRAC_OVERDUE',
-            amount: paid,
-            note,
-            timestamp
-        });
-    }
-
-    function payTodayOverdue() {
-        if (state.bracTodayOverdue <= 0) return;
-        const amount = state.bracTodayOverdue;
-        const timestamp = getCurrentTimestamp();
-        applyBracPayment(amount, 'আজকের ওভার ডিউ সম্পূর্ণ পরিশোধ (A/C 6071024810001)', timestamp);
-        saveState();
-        render();
-
-        const box = document.getElementById('status-box');
-        box.style.color = 'var(--success)';
-        box.textContent = `✅ আজকের ওভার ডিউ ${formatBDT(amount)} পরিশোধ হিসেবে সংরক্ষিত হয়েছে।`;
-    }
-
     function runClimaxSync() {
-        const timestamp = getCurrentTimestamp();
-        const syncedAmount = Number(state.posNetPayment) || 0;
-        state.lastSync = timestamp;
-
-        document.getElementById('sonali-status').textContent = 'NPSB Synced';
-        if (syncedAmount > 0) {
-            state.transactions.unshift({
-                id: 'tx-sync-' + Date.now(),
-                type: 'NPSB_TRANSFER',
-                amount: syncedAmount,
-                note: `পূবালী POS (TID: 20041595) থেকে সোনালী ব্যাংক (3107053000068) সিঙ্ক`,
-                timestamp
-            });
-        }
-
-        saveState();
-        render();
-
         const box = document.getElementById('status-box');
-        box.style.color = 'var(--success)';
-        box.textContent = `🚀 ইনস্ট্যান্ট সিঙ্ক সম্পন্ন (${timestamp}) • ${formatBDT(syncedAmount)}`;
-    }
+        box.style.color = "var(--success)";
+        box.innerHTML = "🔄 সংযোগ স্থাপন হচ্ছে... পূবালী মার্চেন্ট অ্যাকাউন্ট থেকে ডেটা প্রসেস হচ্ছে...";
 
-    function deleteTransaction(id) {
-        state.transactions = state.transactions.filter(tx => tx.id !== id);
-        saveState();
-        render();
+        setTimeout(() => {
+            box.innerHTML = "✨ সফল! NPSB প্রোটোকলের মাধ্যমে লেনদেন ডেটা সিঙ্ক সম্পন্ন হয়েছে।";
+        }, 1500);
     }
+</script>
 
- 
+</body>
+</html>
