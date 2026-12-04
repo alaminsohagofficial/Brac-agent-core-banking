@@ -61,6 +61,9 @@
                     <li class="nav-item">
                         <a href="#" class="nav-link" onclick="showSection('ledger', this)">📊 লেজার</a>
                     </li>
+                    <li class="nav-item mt-3">
+                        <a href="/dashboard.html" class="nav-link bg-primary text-white">⚡ S. R. Electronics Park</a>
+                    </li>
                 </ul>
             </div>
             <div class="text-center pb-3">
@@ -260,4 +263,145 @@
 
     socket.on('brac-sms-dispatched', (log) => {
         updateLatestSms(log);
-        loadSmsLogs
+        loadSmsLogs();
+    });
+
+    socket.on('brac-sms-history', (logs) => {
+        if (Array.isArray(logs) && logs.length > 0) {
+            updateLatestSms(logs[0]);
+            renderSmsLogs(logs);
+        }
+    });
+
+    function showSection(secId, el) {
+        document.querySelectorAll('.app-sec').forEach(sec => sec.style.display = 'none');
+        document.getElementById('sec-' + secId).style.display = 'block';
+        document.querySelectorAll('#navMenu .nav-link').forEach(link => link.classList.remove('active'));
+        if (el) el.classList.add('active');
+
+        if (secId === 'sms-hub') loadSmsLogs();
+        if (secId === 'ledger') loadLedger();
+    }
+
+    function updateLatestSms(log) {
+        const box = document.getElementById('latestSmsBox');
+        if (!log) return;
+        box.textContent = `[${log.mode || 'LOCAL'}] ${log.preview || ''} (Phone: ${log.phoneNumber || ''})`;
+    }
+
+    function prependDashboardRow(record) {
+        const tbody = document.getElementById('dashRows');
+        if (!tbody || !record) return;
+        if (tbody.querySelector(`[data-tx-id="${record.txId}"]`)) return;
+
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-tx-id', record.txId);
+        tr.innerHTML = `
+            <td>${record.txId}</td>
+            <td>${record.accountNumber}</td>
+            <td>${record.txType}</td>
+            <td>${record.amount}</td>
+            <td><span class="badge bg-success">${record.status || 'Recorded'}</span></td>
+        `;
+        tbody.prepend(tr);
+    }
+
+    async function quickPay() {
+        await fetch('/api/brac-tx', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                txInfo: {
+                    accountNumber: '2071024810001',
+                    txType: 'Pay Simulation',
+                    amount: '190,226.18',
+                    phoneNumber: '01719732134',
+                    referenceNote: 'Quick Pay Simulation'
+                }
+            })
+        });
+    }
+
+    async function submitEntry(e) {
+        e.preventDefault();
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        try {
+            await fetch('/api/brac-tx', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    txInfo: {
+                        accountNumber: document.getElementById('accNo').value.trim(),
+                        amount: document.getElementById('txAmount').value.trim(),
+                        phoneNumber: document.getElementById('txPhone').value.trim(),
+                        txType: document.getElementById('txType').value,
+                        referenceNote: document.getElementById('txNote').value.trim()
+                    }
+                })
+            });
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function submitAiPrompt() {
+        const prompt = document.getElementById('aiPromptInput').value.trim();
+        const res = await fetch('/api/brac-tx', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userPrompt: prompt || undefined })
+        });
+        const data = await res.json();
+        const box = document.getElementById('aiResultBox');
+        box.style.display = 'block';
+        box.textContent = JSON.stringify(data, null, 2);
+    }
+
+    function renderSmsLogs(logs) {
+        const container = document.getElementById('smsListContainer');
+        if (!Array.isArray(logs) || logs.length === 0) {
+            container.innerHTML = '<div class="list-group-item text-muted small">কোনো SMS লগ পাওয়া যায়নি।</div>';
+            return;
+        }
+        container.innerHTML = logs.map(log => `
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between">
+                    <strong>${log.txId} (${log.phoneNumber})</strong>
+                    <span class="badge bg-secondary">${log.mode}</span>
+                </div>
+                <div class="small mt-1">${log.preview}</div>
+            </div>
+        `).join('');
+    }
+
+    async function loadSmsLogs() {
+        const res = await fetch('/api/brac-sms-logs');
+        const data = await res.json();
+        if (data.success) renderSmsLogs(data.logs);
+    }
+
+    async function loadLedger() {
+        const res = await fetch('/api/brac-list');
+        const data = await res.json();
+        const tbody = document.getElementById('ledgerRows');
+        if (!data.success || !Array.isArray(data.records) || data.records.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">কোনো রেকর্ড পাওয়া যায়নি।</td></tr>';
+            return;
+        }
+        tbody.innerHTML = data.records.map(r => `
+            <tr>
+                <td>${r.txId}</td>
+                <td>${r.merchantName || r.merchantId || r.ExternalTxId || '-'}</td>
+                <td>${r.accountNumber}</td>
+                <td>${r.txType}</td>
+                <td>${r.amount}</td>
+                <td>${r.referenceNote || ''}</td>
+            </tr>
+        `).join('');
+    }
+
+    loadLedger();
+</script>
+</body>
+</html>
