@@ -2,20 +2,19 @@ const mongoose = require('mongoose');
 
 const AgentTxSchema = new mongoose.Schema(
     {
-        txId: { type: String, required: true, unique: true },
+        txId: { type: String, required: true, index: true },
+        ExternalTxId: { type: String, default: null },
+        merchantId: { type: String, default: 'N/A' },
+        merchantName: { type: String, default: 'N/A' },
         accountNumber: { type: String, required: true },
         txType: { type: String, required: true },
         amount: { type: String, required: true },
-        phoneNumber: { type: String, default: '01719732134' },
-        channel: { type: String, default: 'BRAC Agent Banking' },
-        referenceNote: { type: String, default: 'Local Simulation Entry' },
-        status: { type: String, default: 'Recorded' },
+        phoneNumber: { type: String, required: true },
+        referenceNote: { type: String, default: '' },
         smsPreview: { type: String, default: '' },
         smsStatus: { type: String, default: 'LOCAL_LOG_ONLY' }
     },
-    {
-        timestamps: true
-    }
+    { timestamps: true }
 );
 
 module.exports = mongoose.model('AgentTx', AgentTxSchema);
