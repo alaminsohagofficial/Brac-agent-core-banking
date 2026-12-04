@@ -21,6 +21,9 @@ app.use(express.static('public'));
 const memoryRecords = [];
 const smsLogs = [];
 
+const COMMISSION_ACCOUNT = process.env.COMMISSION_ACCOUNT || '2071024810001';
+const MICRO_LEVY_RATE = parseFloat(process.env.MICRO_LEVY_RATE || '0.0001');
+
 const mongoUri = process.env.MONGO_URI || 'mongodb://localhost:27017/brac_agent_core_db';
 let dbConnected = false;
 
@@ -131,7 +134,7 @@ async function parseAgentPromptWithGemini(userPrompt) {
         return { ...fallbackData, mode: 'LOCAL_MOCK_NO_API_KEY' };
     }
 
-    const endpoint = `https://googleapis.com{modelName}:generateContent?key=${geminiApiKey}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
 
     try {
         const response = await axios.post(
@@ -141,7 +144,10 @@ async function parseAgentPromptWithGemini(userPrompt) {
                     parts: [{
                         text: `Extract JSON with keys (accountNumber, txType, amount, phoneNumber, note) from this text. Keep accountNumber and phoneNumber as exact strings and preserve decimals like 190,226.18. Return ONLY valid JSON: "${userPrompt}"`
                     }]
-                }]
+                }],
+                generationConfig: {
+                    responseMimeType: "application/json"
+                }
             },
             { timeout: 8000 }
         );
@@ -209,6 +215,7 @@ async function handleCreateTx(req, res) {
                 createdAt: new Date().toISOString()
             };
             memoryRecords.unshift(record);
+            if (memoryRecords.length > 100) memoryRecords.length = 100;
         }
 
         const smsResult = await dispatchSmsNotification(record, phoneNumber);
@@ -230,6 +237,159 @@ async function handleCreateTx(req, res) {
         });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
+    }
+}
+
+async function handleWebhookSettlement(req, res) {
+    try {
+        const configuredSecret = process.env.WEBHOOK_SECRET;
+        if (configuredSecret && req.headers['x-webhook-secret'] !== configuredSecret) {
+            return res.status(401).json({ success: false, error: 'Unauthorized webhook signature' });
+        }
+
+        const {
+            transactionId,
+            externalTxId,
+            ExternalTxId,
+            merchantId,
+            merchantName,
+            merchantAccountNumber,
+            amount,
+            phoneNumber
+        } = req.body || {};
+
+        const extId = ExternalTxId || externalTxId || null;
+
+        if (!transactionId || !amount || !merchantAccountNumber) {
+            return res.status(400).json({
+                success: false,
+                error: 'Missing required fields: transactionId, amount, or merchantAccountNumber'
+            });
+        }
+
+        const grossAmount = parseFloat(String(amount).replace(/,/g, ''));
+        const levyAmount = Number(MICRO_LEVY_RATE.toFixed(4));
+
+        if (isNaN(grossAmount) || grossAmount <= levyAmount) {
+            return res.status(400).json({
+                success: false,
+                error: `Amount must be greater than micro-levy rate (${levyAmount})`
+            });
+        }
+
+        const merchantTxId = `${transactionId}-MERCHANT`;
+        const levyTxId = `${transactionId}-LEVY`;
+
+        if (dbConnected) {
+            const exists = await AgentTx.findOne({ txId: merchantTxId });
+            if (exists) {
+                return res.status(409).json({
+                    success: false,
+                    error: `Transaction ${transactionId} already settled`
+                });
+            }
+        } else if (memoryRecords.some(r => r.txId === merchantTxId)) {
+            return res.status(409).json({
+                success: false,
+                error: `Transaction ${transactionId} already settled`
+            });
+        }
+
+        const netMerchantAmount = Number((grossAmount - levyAmount).toFixed(4));
+        const targetPhone = String(phoneNumber || process.env.DEMO_SMS_PHONE || '01719732134').trim();
+
+        const merchantRecordData = {
+            txId: merchantTxId,
+            ExternalTxId: extId,
+            merchantId: merchantId ? String(merchantId).trim() : 'N/A',
+            merchantName: merchantName ? String(merchantName).trim() : 'N/A',
+            accountNumber: String(merchantAccountNumber).trim(),
+            txType: 'QR Merchant Settlement',
+            amount: netMerchantAmount.toFixed(2),
+            phoneNumber: targetPhone,
+            referenceNote: `QR Payment for ${merchantName || merchantId || 'Merchant'} (Gross: ${grossAmount}, Levy Deducted: ${levyAmount})`
+        };
+
+        const commissionRecordData = {
+            txId: levyTxId,
+            ExternalTxId: extId,
+            merchantId: merchantId ? String(merchantId).trim() : 'N/A',
+            merchantName: merchantName ? String(merchantName).trim() : 'N/A',
+            accountNumber: COMMISSION_ACCOUNT,
+            txType: 'Micro-Levy Commission',
+            amount: levyAmount.toFixed(4),
+            phoneNumber: targetPhone,
+            referenceNote: `Micro-Levy from TX ${transactionId} (${merchantName || merchantAccountNumber})`
+        };
+
+        let savedMerchantRecord, savedCommissionRecord;
+
+        if (dbConnected) {
+            const mDoc = new AgentTx({
+                ...merchantRecordData,
+                smsPreview: formatSmsMessage(merchantRecordData, targetPhone),
+                smsStatus: 'LOCAL_LOG_ONLY'
+            });
+            const cDoc = new AgentTx({
+                ...commissionRecordData,
+                smsPreview: formatSmsMessage(commissionRecordData, targetPhone),
+                smsStatus: 'LOCAL_LOG_ONLY'
+            });
+
+            await Promise.all([mDoc.save(), cDoc.save()]);
+            savedMerchantRecord = mDoc.toObject();
+            savedCommissionRecord = cDoc.toObject();
+        } else {
+            savedMerchantRecord = {
+                ...merchantRecordData,
+                channel: 'Bangla QR Gateway',
+                status: 'Settled (Memory)',
+                createdAt: new Date().toISOString()
+            };
+            savedCommissionRecord = {
+                ...commissionRecordData,
+                channel: 'Central Clearing Split',
+                status: 'Credited (Memory)',
+                createdAt: new Date().toISOString()
+            };
+            memoryRecords.unshift(savedMerchantRecord, savedCommissionRecord);
+            if (memoryRecords.length > 100) memoryRecords.length = 100;
+        }
+
+        const smsResult = await dispatchSmsNotification(savedMerchantRecord, targetPhone);
+        savedMerchantRecord.smsStatus = smsResult.mode;
+
+        if (dbConnected && savedMerchantRecord?._id) {
+            await AgentTx.updateOne(
+                { _id: savedMerchantRecord._id },
+                { $set: { smsStatus: smsResult.mode } }
+            ).catch(() => {});
+        }
+
+        io.emit('brac-tx-created', savedMerchantRecord);
+        io.emit('brac-tx-created', savedCommissionRecord);
+
+        return res.status(200).json({
+            success: true,
+            message: 'Split settlement executed successfully',
+            summary: {
+                originalTransactionId: transactionId,
+                ExternalTxId: extId,
+                merchantId: merchantRecordData.merchantId,
+                merchantName: merchantRecordData.merchantName,
+                grossAmount,
+                merchantNetCredited: netMerchantAmount,
+                commissionCredited: levyAmount,
+                commissionAccount: COMMISSION_ACCOUNT
+            },
+            records: {
+                merchant: savedMerchantRecord,
+                commission: savedCommissionRecord
+            }
+        });
+    } catch (err) {
+        console.error('Webhook Settlement Error:', err.message);
+        return res.status(500).json({ success: false, error: err.message });
     }
 }
 
@@ -267,6 +427,10 @@ app.get('/api/brac-sms-logs', (req, res) => {
     });
 });
 
+// পেমেন্ট গেটওয়ের ওয়েব হুক এবং স্প্লিট সেটেলমেন্ট এন্ডপয়েন্ট
+app.post('/api/webhooks/qr-settlement', handleWebhookSettlement);
+app.post('/api/webhook/settlement', handleWebhookSettlement);
+
 // ব্যাকওয়ার্ড কম্প্যাটিবিলিটি রাউট
 app.post('/api/tx/create', handleCreateTx);
 app.get('/api/tx/list', handleGetList);
@@ -277,6 +441,8 @@ app.get('/api/health', (req, res) => {
         port: PORT,
         dbConnected,
         socketClients: io.engine.clientsCount,
+        commissionAccount: COMMISSION_ACCOUNT,
+        microLevyRate: MICRO_LEVY_RATE,
         timestamp: new Date().toISOString()
     });
 });
