@@ -416,7 +416,6 @@ async function handleGetList(req, res) {
     }
 }
 
-// README.md অনুযায়ী মূল রাউটসমূহ
 app.post('/api/brac-tx', handleCreateTx);
 app.get('/api/brac-list', handleGetList);
 app.get('/api/brac-sms-logs', (req, res) => {
@@ -427,11 +426,9 @@ app.get('/api/brac-sms-logs', (req, res) => {
     });
 });
 
-// পেমেন্ট গেটওয়ের ওয়েব হুক এবং স্প্লিট সেটেলমেন্ট এন্ডপয়েন্ট
 app.post('/api/webhooks/qr-settlement', handleWebhookSettlement);
 app.post('/api/webhook/settlement', handleWebhookSettlement);
 
-// ব্যাকওয়ার্ড কম্প্যাটিবিলিটি রাউট
 app.post('/api/tx/create', handleCreateTx);
 app.get('/api/tx/list', handleGetList);
 
