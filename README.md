@@ -1,26 +1,19 @@
-# BRAC Agent Core Banking
+# BRAC Agent Core Banking & Split Settlement Portal
 
-এই প্রজেক্টটি **Node.js**, **Express**, **MongoDB**, **Socket.IO** এবং **Gemini API** ব্যবহার করে তৈরি একটি লোকাল সিমুলেশন পোর্টাল।
-
-> **দ্রষ্টব্য:** এটি লোকাল টেস্ট ও সিমুলেশনের জন্য তৈরি। এতে আসল ব্যাংকিং সিস্টেম, আসল এসএমএস গেটওয়ে বা লাইভ লেনদেনের সাথে কোনো সংযোগ নেই। স্যাম্পল অ্যাকাউন্ট নম্বর (`2071024810001`), ব্যালেন্স (`190,226.18 BDT`) ও টেস্ট নম্বর (`01719732134`) কেবল সিমুলেশন ডেটা হিসেবে ব্যবহৃত হয়েছে।
+Node.js, Express, MongoDB, Socket.IO এবং Gemini AI ভিত্তিক লোকাল সিমুলেশন ও Bangla QR স্প্লিট সেটেলমেন্ট পোর্টাল।
 
 ## ফোল্ডার কাঠামো
-
-- `server.js` — Express + Socket.IO সার্ভার, Gemini API পার্সার, এসএমএস সিমুলেটর এবং REST এন্ডপয়েন্ট (`/api/brac-tx`, `/api/brac-list`, `/api/brac-sms-logs`)
-- `models/AgentTxModel.js` — Mongoose স্কিমা (SMS প্রিভিউ ও স্ট্যাটাস ফিল্ডসহ)
-- `public/index.html` — ব্রাউজার ইন্টারফেস (Pay ফ্লো, Socket.IO লাইভ টেবিল আপডেট এবং SMS প্রিভিউ লগসহ)
-- `.env.example` — এনভায়রনমেন্ট ভ্যারিয়েবলের নমুনা (কপি করে `.env` বানান)
-- `package.json` — নির্ভরশীল প্যাকেজ তালিকা
+- `server.js` — মূল ব্যাকএন্ড সার্ভার, Socket.IO সিঙ্ক, Gemini AI পার্সার এবং স্প্লিট সেটেলমেন্ট ওয়েবহুক হ্যান্ডলার।
+- `models/AgentTxModel.js` — MongoDB/Mongoose ট্রানজেকশন স্কিমা (`ExternalTxId`, `merchantId`, `merchantName` সহ)।
+- `public/index.html` — ব্র্যাক ব্যাংক এজেন্ট ব্যাংকিং ড্যাশবোর্ড, এন্ট্রি ফর্ম, লাইভ SMS লগ, AI পার্সার ও লেজার।
+- `public/dashboard.html` — S. R. Electronics Park চূড়ান্ত আর্থিক ও টার্মিনাল ড্যাশবোর্ড।
+- `.env` — পোর্ট, ডাটাবেজ URI, কমিশন অ্যাকাউন্ট ও মাইক্রো-লেভি কনফিগারেশন।
 
 ## চালানোর নিয়ম
-
-1. `.env.example` কপি করে `.env` তৈরি করুন এবং প্রয়োজনীয় মান বসান।
-2. প্যাকেজ ইনস্টল করুন:
-   ```bash
-   npm install
-   ```
-3. MongoDB চালু রেখে সার্ভার শুরু করুন:
-   ```bash
-   npm start
-   ```
-4. ব্রাউজারে `http://localhost:3001` ওপেন করুন।
+```bash
+npm install
+npm start
+```
+সার্ভার চালু হলে ব্রাউজারে খুলুন:
+- এজেন্ট পোর্টাল: `http://localhost:3001/`
+- S. R. Electronics Park ড্যাশবোর্ড: `http://localhost:3001/dashboard.html`
